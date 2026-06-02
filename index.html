@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PO Report Automation Tool · Honasa</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&family=Inter+Tight:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<style>
+:root{
+  --green:#16a34a; --green-d:#15803d; --green-l:#e8f7ee; --green-l2:#d2f0dd;
+  --mint:#34d399; --accent:#0f766e;
+  --ink:#0f1f17; --ink2:#475467; --muted:#98a2b3; --line:#e7ece9;
+  --bg:#f3f7f4; --card:#ffffff; --warnbg:#fff7d6; --warn:#b7791f; --warn-bd:#f3d97a;
+  --shadow:0 1px 3px rgba(16,24,40,.05),0 10px 30px rgba(16,24,40,.06);
+  --radius:16px;
+}
+[data-theme="dark"]{
+  --green:#34d399; --green-d:#6ee7b7; --green-l:#11241b; --green-l2:#163025;
+  --ink:#e8efe9; --ink2:#9fb0a6; --muted:#6b7d72; --line:#1e2a23;
+  --bg:#0a120d; --card:#101a14; --warnbg:#3a3417; --warn:#f3d97a; --warn-bd:#5c5320;
+  --shadow:0 1px 3px rgba(0,0,0,.4),0 12px 34px rgba(0,0,0,.5);
+}
+*{box-sizing:border-box}
+body{font-family:'Inter Tight',sans-serif;background:var(--bg);color:var(--ink);margin:0;-webkit-font-smoothing:antialiased;transition:background .3s,color .3s}
+h1,h2,h3,h4,.disp{font-family:'Sora',sans-serif;letter-spacing:-.02em}
+.wrap{max-width:1320px;margin:0 auto;padding:22px 26px 60px}
+
+/* Header */
+.appbar{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;margin-bottom:22px}
+.brand{display:flex;align-items:center;gap:14px}
+.brand .mark{width:46px;height:46px;border-radius:13px;background:linear-gradient(135deg,var(--green),var(--accent));display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(22,163,74,.35)}
+.brand .mark svg{width:24px;height:24px}
+.brand h1{font-size:21px;font-weight:800;margin:0;line-height:1.1}
+.brand p{margin:2px 0 0;font-size:12.5px;color:var(--ink2);font-weight:600}
+.appbar .right{display:flex;align-items:center;gap:10px}
+.chip{font-size:11px;font-weight:700;background:var(--green-l);color:var(--green-d);padding:6px 12px;border-radius:30px;border:1px solid var(--green-l2)}
+.toggle{cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;width:44px;height:40px;display:flex;align-items:center;justify-content:center;transition:.2s}
+.toggle:hover{border-color:var(--green)}
+.toggle svg{width:19px;height:19px}
+
+/* Summary cards */
+.summary{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px}
+.scard{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px 20px;box-shadow:var(--shadow);position:relative;overflow:hidden}
+.scard::after{content:"";position:absolute;right:-26px;top:-26px;width:90px;height:90px;border-radius:50%;background:var(--green-l);opacity:.6}
+.scard .lab{font-size:11.5px;color:var(--ink2);font-weight:700;text-transform:uppercase;letter-spacing:.04em;position:relative}
+.scard .val{font-size:28px;font-weight:800;margin-top:6px;font-family:'Sora';position:relative}
+.scard .sub{font-size:11.5px;color:var(--muted);font-weight:600;margin-top:2px;position:relative}
+.scard.g .val{color:var(--green-d)}
+
+.layout{display:grid;grid-template-columns:360px 1fr;gap:18px;align-items:start}
+@media(max-width:1080px){.layout{grid-template-columns:1fr}.summary{grid-template-columns:1fr 1fr}}
+
+.panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+.panel .ph{padding:16px 20px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between}
+.panel .ph h3{font-size:15px;font-weight:700;margin:0}
+.panel .pb{padding:20px}
+
+/* Dropzone */
+.drop{border:2px dashed var(--green-l2);border-radius:14px;padding:30px 18px;text-align:center;cursor:pointer;transition:.2s;background:linear-gradient(180deg,var(--green-l),transparent)}
+.drop:hover,.drop.drag{border-color:var(--green);background:var(--green-l)}
+.drop .ic{width:52px;height:52px;border-radius:14px;background:var(--card);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;margin:0 auto 12px}
+.drop .ic svg{width:26px;height:26px;color:var(--green)}
+.drop b{font-size:14.5px;font-weight:700}
+.drop span{display:block;font-size:12px;color:var(--muted);margin-top:4px;font-weight:600}
+
+/* Config select */
+.cfg{margin-top:16px}
+.cfg label{font-size:11.5px;font-weight:700;color:var(--ink2);text-transform:uppercase;letter-spacing:.03em}
+.cfg select{width:100%;margin-top:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:9px 11px;font-family:inherit;font-weight:600;font-size:13px}
+
+/* File list */
+.flist{margin-top:14px;display:flex;flex-direction:column;gap:8px;max-height:230px;overflow:auto}
+.fitem{display:flex;align-items:center;gap:10px;font-size:12.5px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 11px}
+.fitem .fi{width:26px;height:26px;border-radius:7px;background:var(--green-l);display:flex;align-items:center;justify-content:center;flex:none}
+.fitem .fi svg{width:14px;height:14px;color:var(--green-d)}
+.fitem .fn{flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fitem .fs{font-size:10.5px;color:var(--muted);font-weight:700}
+.fitem .ok{color:var(--green)}.fitem .er{color:#dc2626}
+
+/* Progress */
+.prog{margin-top:16px;display:none}
+.prog.show{display:block}
+.prog .bar{height:9px;border-radius:30px;background:var(--green-l);overflow:hidden}
+.prog .fill{height:100%;width:0;background:linear-gradient(90deg,var(--green),var(--mint));transition:width .25s;border-radius:30px}
+.prog .ptxt{font-size:11.5px;color:var(--ink2);font-weight:600;margin-top:7px;display:flex;justify-content:space-between}
+
+/* Buttons */
+.btn{border:none;border-radius:11px;padding:11px 16px;font-family:'Inter Tight';font-weight:700;font-size:13.5px;cursor:pointer;display:inline-flex;align-items:center;gap:8px;transition:.15s}
+.btn svg{width:16px;height:16px}
+.btn-pri{background:var(--green);color:#fff;box-shadow:0 5px 16px rgba(22,163,74,.3)}
+.btn-pri:hover{background:var(--green-d)}
+.btn-out{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn-out:hover{border-color:var(--green);color:var(--green-d)}
+.btn-dang{background:transparent;color:#dc2626;border:1px solid #f3c6c6}
+.btn-dang:hover{background:#fef2f2}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn-row{display:flex;gap:10px;flex-wrap:wrap}
+
+/* Table area */
+.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.search{flex:1;min-width:180px;position:relative}
+.search svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:var(--muted)}
+.search input{width:100%;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:9px 12px 9px 36px;font-family:inherit;font-size:13px;font-weight:500}
+.search input:focus{outline:none;border-color:var(--green)}
+.fsel{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:9px 11px;font-family:inherit;font-weight:600;font-size:12.5px}
+
+.tablewrap{overflow:auto;max-height:560px;border-top:1px solid var(--line)}
+table{width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap}
+thead th{position:sticky;top:0;background:var(--card);color:var(--ink2);font-weight:700;font-size:10.5px;text-transform:uppercase;letter-spacing:.02em;padding:11px 10px;text-align:left;border-bottom:2px solid var(--line);cursor:pointer;user-select:none;z-index:2}
+thead th:hover{color:var(--green-d)}
+thead th .ar{opacity:.4;font-size:9px}
+tbody td{padding:9px 10px;border-bottom:1px solid var(--line);font-weight:500}
+tbody tr:hover{background:var(--green-l)}
+tbody tr.warn{background:var(--warnbg)}
+tbody tr.warn:hover{background:var(--warnbg);filter:brightness(.98)}
+tbody tr.warn td{color:var(--warn)}
+.tag{display:inline-block;background:var(--green-l);color:var(--green-d);font-weight:700;font-size:10px;padding:2px 8px;border-radius:20px}
+.miss{display:inline-block;background:#fde2e2;color:#dc2626;font-weight:700;font-size:10px;padding:2px 7px;border-radius:6px}
+.dupflag{display:inline-block;background:#ffe9c7;color:#b7791f;font-weight:700;font-size:9.5px;padding:1px 6px;border-radius:5px;margin-left:5px}
+
+.empty{padding:60px 20px;text-align:center;color:var(--muted)}
+.empty svg{width:54px;height:54px;opacity:.4;margin-bottom:12px}
+.empty b{display:block;font-size:15px;color:var(--ink2);font-family:'Sora';font-weight:700}
+.empty span{font-size:12.5px}
+
+/* validation banner */
+.vbanner{margin:0;padding:11px 20px;background:var(--warnbg);border-bottom:1px solid var(--warn-bd);color:var(--warn);font-size:12.5px;font-weight:600;display:none;align-items:center;gap:8px}
+.vbanner.show{display:flex}
+.vbanner svg{width:16px;height:16px;flex:none}
+
+/* pagination */
+.pager{display:flex;align-items:center;justify-content:space-between;padding:14px 20px;flex-wrap:wrap;gap:10px}
+.pager .info{font-size:12px;color:var(--ink2);font-weight:600}
+.pgbtns{display:flex;gap:6px;align-items:center}
+.pgbtns button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;min-width:34px;height:34px;padding:0 9px;font-family:inherit;font-weight:700;font-size:12.5px;cursor:pointer}
+.pgbtns button.active{background:var(--green);color:#fff;border-color:var(--green)}
+.pgbtns button:disabled{opacity:.4;cursor:not-allowed}
+
+.foot{text-align:center;margin-top:26px;font-size:11.5px;color:var(--muted);font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- APP BAR -->
+  <div class="appbar">
+    <div class="brand">
+      <div class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg></div>
+      <div>
+        <h1>PO Report Automation Tool</h1>
+        <p>Honasa Consumer · Modern Trade PO → Reporting Template</p>
+      </div>
+    </div>
+    <div class="right">
+      <span class="chip" id="engineChip">Mapping Engine Ready</span>
+      <button class="toggle" id="themeBtn" title="Toggle dark mode">
+        <svg id="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 109.8 9.8z"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- SUMMARY -->
+  <div class="summary">
+    <div class="scard g"><div class="lab">Total POs</div><div class="val" id="sPOs">0</div><div class="sub" id="sPOsub">No files processed</div></div>
+    <div class="scard"><div class="lab">Total Line Items</div><div class="val" id="sLines">0</div><div class="sub">Extracted rows</div></div>
+    <div class="scard"><div class="lab">Total Quantity</div><div class="val" id="sQty">0</div><div class="sub">PO units</div></div>
+    <div class="scard g"><div class="lab">Total PO Value</div><div class="val" id="sVal">₹0</div><div class="sub">Sum of line values</div></div>
+  </div>
+
+  <div class="layout">
+    <!-- LEFT: UPLOAD -->
+    <div class="panel">
+      <div class="ph"><h3>Upload Purchase Orders</h3></div>
+      <div class="pb">
+        <div class="drop" id="drop">
+          <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><path d="M7 10l5-5 5 5"/><path d="M12 5v12"/></svg></div>
+          <b>Drag &amp; drop PO PDFs here</b>
+          <span>or click to browse · multiple files supported</span>
+        </div>
+        <input type="file" id="fileInput" accept="application/pdf" multiple hidden>
+
+        <div class="cfg">
+          <label for="fmtSel">PO Format (Mapping Profile)</label>
+          <select id="fmtSel">
+            <option value="auto">Auto-detect format</option>
+          </select>
+        </div>
+
+        <div class="prog" id="prog">
+          <div class="bar"><div class="fill" id="progFill"></div></div>
+          <div class="ptxt"><span id="progLabel">Processing…</span><span id="progPct">0%</span></div>
+        </div>
+
+        <div class="flist" id="flist"></div>
+
+        <div class="btn-row" style="margin-top:16px">
+          <button class="btn btn-out" id="btnXlsx" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/><path d="M9 13l3 3 3-3M12 16V9"/></svg>Excel
+          </button>
+          <button class="btn btn-out" id="btnCsv" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/><path d="M8 17h8M8 13h3"/></svg>CSV
+          </button>
+          <button class="btn btn-dang" id="btnClear" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>Clear
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: PREVIEW -->
+    <div class="panel">
+      <div class="ph">
+        <h3>Reporting Template Preview</h3>
+        <div class="toolbar" style="gap:8px">
+          <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg><input id="searchIn" placeholder="Search records…"></div>
+          <select class="fsel" id="filterSel"><option value="all">All rows</option><option value="warn">Only warnings</option><option value="ok">Only valid</option></select>
+        </div>
+      </div>
+      <div class="vbanner" id="vbanner"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg><span id="vbannerTxt"></span></div>
+      <div class="tablewrap">
+        <table>
+          <thead><tr id="thead"></tr></thead>
+          <tbody id="tbody"></tbody>
+        </table>
+        <div class="empty" id="empty">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/></svg>
+          <b>No data yet</b><span>Upload one or more PO PDFs to extract and map records.</span>
+        </div>
+      </div>
+      <div class="pager" id="pager" style="display:none">
+        <div class="info" id="pageInfo"></div>
+        <div class="pgbtns" id="pgbtns"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="foot">Honasa Consumer · PO Report Automation · Plant Code 1003 · pdf.js + Tesseract OCR fallback · Configurable mapping engine</div>
+</div>
+
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+
+/* ============================================================
+   CONFIGURABLE MAPPING ENGINE
+   Add a new customer PO format here — no other code changes.
+   Each profile defines: detection signature, header field
+   extractors (regex on full text), and a row-anchor parser.
+   ============================================================ */
+const OUTPUT_COLUMNS = ["Site Code","Chain Name","Location","PO No","PO Date","SAP Code","Zone","Plant Code","Vendor No","PO Line No","EAN Code","Chain Article No","Article Description","MRP","Case Size","Case Quantity","PO Quantity","PO Value"];
+
+// State -> Zone mapping (extendable)
+const STATE_ZONE = {
+  "RAJASTHAN":"North","DELHI":"North","PUNJAB":"North","HARYANA":"North","UTTAR PRADESH":"North","UP":"North","UTTARAKHAND":"North","HIMACHAL":"North","JAMMU":"North","CHANDIGARH":"North",
+  "MAHARASHTRA":"West","GUJARAT":"West","GOA":"West","MADHYA PRADESH":"West","MP":"West","CHHATTISGARH":"West","RAJ":"West",
+  "KARNATAKA":"South","KERALA":"South","TAMIL NADU":"South","TAMILNADU":"South","TN":"South","ANDHRA":"South","TELANGANA":"South","PONDICHERRY":"South","HYD":"South",
+  "WEST BENGAL":"East","BENGAL":"East","ODISHA":"East","BIHAR":"East","JHARKHAND":"East","ASSAM":"East","NORTH EAST":"East"
+};
+function zoneFromText(t){
+  const u=(t||"").toUpperCase();
+  for(const k of Object.keys(STATE_ZONE)){ if(u.includes(k)) return STATE_ZONE[k]; }
+  return "";
+}
+
+// helper extractors
+const grab=(t,re)=> { const m=t.match(re); return m? m[1].trim():""; };
+
+const MAPPING_PROFILES = {
+  apollo: {
+    label:"Apollo Healthco",
+    chainName:"Apollo Healthco",
+    plantCode:"1003",
+    detect:(t)=> /APOLLO HEALTHCO/i.test(t),
+    header:(t)=> apolloHeader(t),
+    rowAnchor:/^([A-Z]{2,}\d{3,}[A-Z0-9]*)\s+(\d{6,8})\s+(\d{5,8})\s+([\d,]+\.?\d*)\s+([\d,]+\.?\d*)\s+([\d,]+\.?\d*)\s+[\d.]+\s+[\d.]+\s+[\d.]+\s+[\d.]+\s+[\d.]+\s+([\d,]+\.?\d*)$/
+  },
+  reliance: {
+    label:"Reliance Retail",
+    chainName:"Reliance Retail",
+    plantCode:"1003",
+    detect:(t)=> /RELIANCE/i.test(t),
+    header:(t)=>({
+      poNo:    grab(t,/PO\s*(?:No\.?|Number)\s*:?\s*([A-Z0-9\-\/]+)/i),
+      poDate:  grab(t,/PO\s*Date\s*:?\s*([0-9]{1,2}[-\/.][A-Za-z0-9]{2,4}[-\/.][0-9]{2,4})/i),
+      location:cleanLoc(grab(t,/(?:Ship\s*To|Delivery\s*Address|Deliver\s*To)\s*:?\s*([\s\S]*?)(?:GST|PO No)/i)),
+      warehouse:grab(t,/(?:Site|Location|Store)\s*:?\s*([A-Z0-9 \-]+)/i),
+      vendorNo:extractVendor(t),
+      supplierGST:lastGST(t),
+      stateText:grab(t,/(?:Ship\s*To|Delivery)\s*:?\s*([\s\S]*?)(?:GST|PO No)/i)
+    }),
+    // generic: SKU/Article, EAN(13), desc, qty, mrp, ... value
+    rowAnchor:/^(\S+)\s+(\d{13})\s+([\s\S]*?)\s+([\d,]+\.?\d*)\s+([\d,]+\.?\d*)\s+([\d,]+\.?\d*)$/
+  },
+  wellness: {
+    label:"Wellness Forever",
+    chainName:"Wellness Forever",
+    plantCode:"1003",
+    detect:(t)=> /WELLNESS\s*FOREVER/i.test(t),
+    header:(t)=>({
+      poNo:    grab(t,/PO\s*(?:No\.?|Number)\s*:?\s*([A-Z0-9\-\/]+)/i),
+      poDate:  grab(t,/PO\s*Date\s*:?\s*([0-9]{1,2}[-\/.][A-Za-z0-9]{2,4}[-\/.][0-9]{2,4})/i),
+      location:cleanLoc(grab(t,/(?:Ship\s*To|Delivery\s*Address|Store)\s*:?\s*([\s\S]*?)(?:GST|PO No)/i)),
+      warehouse:grab(t,/(?:Store|Location)\s*:?\s*([A-Z0-9 \-]+)/i),
+      vendorNo:extractVendor(t),
+      supplierGST:lastGST(t),
+      stateText:grab(t,/(?:Ship\s*To|Delivery)\s*:?\s*([\s\S]*?)(?:GST|PO No)/i)
+    }),
+    rowAnchor:/^(\S+)\s+(\d{13})\s+([\s\S]*?)\s+([\d,]+\.?\d*)\s+([\d,]+\.?\d*)\s+([\d,]+\.?\d*)$/
+  },
+  generic: {
+    label:"Modern Trade (Generic)",
+    chainName:"Modern Trade",
+    plantCode:"1003",
+    detect:(t)=> true, // fallback
+    header:(t)=>({
+      poNo:    grab(t,/PO\s*(?:No\.?|Number)\s*:?\s*([A-Z0-9\-\/]+)/i),
+      poDate:  grab(t,/PO\s*Date\s*:?\s*([0-9]{1,2}[-\/.][A-Za-z0-9]{2,4}[-\/.][0-9]{2,4})/i),
+      location:cleanLoc(grab(t,/(?:Ship\s*To|Delivery\s*Address|Deliver\s*To|Location)\s*:?\s*([\s\S]*?)(?:GST|PO No|$)/i)),
+      warehouse:"",
+      vendorNo:extractVendor(t),
+      supplierGST:lastGST(t),
+      stateText:grab(t,/(?:Ship\s*To|Delivery|Location)\s*:?\s*([\s\S]*?)(?:GST|PO No|$)/i)
+    }),
+    rowAnchor:/^(\S+)\s+(\d{8,13})\s+([\s\S]*?)\s+([\d,]+\.?\d*)\s+([\d,]+\.?\d*)\s+([\d,]+\.?\d*)$/
+  }
+};
+
+/* Apollo delivery address is interleaved with the PO-No / Supplier columns on
+   the same physical lines. We strip the right-column tokens then stitch the
+   address fragments together, and derive the warehouse + state separately. */
+function apolloHeader(t){
+  const lines=t.split("\n");
+  let addrParts=[];
+  for(const raw of lines){
+    const ln=raw.replace(/\s+/g," ").trim();
+    if(/^Delivery\b/i.test(ln) || /^Address\s*:/i.test(ln) || addrParts.length){
+      // we are inside the delivery block once started; stop at GST/PO Exp/Version
+      let seg=ln.replace(/^Delivery\s*/i,"").replace(/^Address\s*:?\s*/i,"");
+      // cut off the right-hand column starting at "PO No." / "Supplier" / "PO Date"
+      seg=seg.replace(/\s*(PO No\.?|Supplier|PO Date|PO Exp).*$/i,"").trim();
+      seg=seg.replace(/GST\s*:.*$/i,"").trim();
+      // remove supplier-name / vendor-code bleed that shares the line
+      seg=seg.replace(/\b(HONASA|LIMITED_?[A-Z]*|VEND[-_]?\d+|Hailey.*|Faridopur.*|Faridpur.*|Tehsil.*|Faredpur.*|Gurugram.*)\b.*$/i,"").trim();
+      seg=seg.replace(/[,\s]+$/,"").trim();
+      if(/PIN-?\s?\d/i.test(seg)){
+        // keep only up to the PIN code
+        const pm=seg.match(/^(.*?PIN-?\s?\d{6})/i);
+        if(pm) seg=pm[1].trim();
+        if(seg) addrParts.push(seg);
+        break;
+      }
+      if(seg) addrParts.push(seg);
+      if(addrParts.length>4) break;
+    }
+  }
+  const location=cleanLoc(addrParts.join(", ").replace(/,\s*,/g,", "));
+  const warehouse=grab(t,/Location\s*:?\s*(\d{3,6}\s*-\s*[A-Z ]+WAREHOUSE)/i);
+  // state for zone: prefer the address; fall back to whole header
+  const stateText = location || grab(t,/Delivery\s*Address\s*:?\s*([\s\S]*?)PO No/i) || t.slice(0,1500);
+  return {
+    poNo:    grab(t,/PO No\.?\s*:?\s*(PO-[A-Z0-9]+)/i) || grab(t,/(PO-[A-Z]\d{6,})/),
+    poDate:  grab(t,/PO Date\s*:?\s*([0-9]{1,2}[-\/][A-Za-z]{3}[-\/][0-9]{4})/i),
+    location: location || warehouse,
+    warehouse,
+    vendorNo:extractVendor(t),
+    supplierGST:grab(t,/PO Exp[\s\S]*?GST\s*:?\s*([0-9A-Z]{15})/i) || lastGST(t),
+    stateText
+  };
+}
+
+function cleanLoc(s){ return (s||"").replace(/\s+/g," ").replace(/GST.*$/i,"").trim(); }
+function lastGST(t){ const m=t.match(/\b\d{2}[A-Z]{5}\d{4}[A-Z]\d[A-Z\d]Z[A-Z\d]\b/g); return m? m[m.length-1] : ""; }
+function extractVendor(t){
+  // Vendor codes seen: VEND-000000285 -> V-000000285 ; also V-000000692 format in template
+  let m=t.match(/VEND[-_]?(\d{6,})/i);
+  if(m) return "V-"+m[1];
+  m=t.match(/\b(V-?\d{6,})\b/);
+  if(m) return m[1].startsWith("V-")?m[1]:("V-"+m[1].slice(1));
+  return "";
+}
+
+/* populate format dropdown from engine */
+(function(){
+  const sel=document.getElementById('fmtSel');
+  Object.entries(MAPPING_PROFILES).forEach(([k,p])=>{
+    if(k==='generic') return;
+    const o=document.createElement('option'); o.value=k; o.textContent=p.label; sel.appendChild(o);
+  });
+})();
+
+/* ============================================================
+   PDF READING + EXTRACTION
+   ============================================================ */
+async function readPdfLines(file){
+  const buf=await file.arrayBuffer();
+  const pdf=await pdfjsLib.getDocument({data:buf}).promise;
+  let allText="";
+  let lines=[];
+  for(let p=1;p<=pdf.numPages;p++){
+    const page=await pdf.getPage(p);
+    const tc=await page.getTextContent();
+    // group items into lines by y position
+    const rows={};
+    tc.items.forEach(it=>{
+      if(!it.str.trim()) return;
+      const y=Math.round(it.transform[5]);
+      const key=y; // bucket
+      (rows[key]=rows[key]||[]).push({x:it.transform[4],s:it.str});
+    });
+    const ys=Object.keys(rows).map(Number).sort((a,b)=>b-a); // top to bottom
+    ys.forEach(y=>{
+      const line=rows[y].sort((a,b)=>a.x-b.x).map(o=>o.s).join(" ").replace(/\s+/g," ").trim();
+      if(line){ lines.push(line); allText+=line+"\n"; }
+    });
+  }
+  return {lines, text:allText, charCount:allText.replace(/\s/g,"").length, numPages:pdf.numPages, pdf, buf};
+}
+
+async function ocrPdf(file, onStep){
+  // render each page to canvas and OCR
+  const buf=await file.arrayBuffer();
+  const pdf=await pdfjsLib.getDocument({data:buf}).promise;
+  let text="";
+  for(let p=1;p<=pdf.numPages;p++){
+    const page=await pdf.getPage(p);
+    const vp=page.getViewport({scale:2});
+    const canvas=document.createElement('canvas');
+    canvas.width=vp.width; canvas.height=vp.height;
+    await page.render({canvasContext:canvas.getContext('2d'),viewport:vp}).promise;
+    onStep && onStep(p,pdf.numPages);
+    const res=await Tesseract.recognize(canvas,'eng');
+    text+=res.data.text+"\n";
+  }
+  const lines=text.split("\n").map(l=>l.replace(/\s+/g," ").trim()).filter(Boolean);
+  return {lines, text, ocr:true};
+}
+
+function detectProfile(text, forced){
+  if(forced && forced!=='auto' && MAPPING_PROFILES[forced]) return {key:forced, profile:MAPPING_PROFILES[forced]};
+  for(const [k,p] of Object.entries(MAPPING_PROFILES)){
+    if(k==='generic') continue;
+    if(p.detect(text)) return {key:k, profile:p};
+  }
+  return {key:'generic', profile:MAPPING_PROFILES.generic};
+}
+
+// parse item rows using profile's anchor; reassemble multi-line desc + split EAN suffix
+function parseItems(lines, profile){
+  const items=[];
+  let cur=null;
+  const isApolloStyle = profile===MAPPING_PROFILES.apollo;
+  for(let i=0;i<lines.length;i++){
+    const ln=lines[i];
+    const m=ln.match(profile.rowAnchor);
+    if(m){
+      if(cur) items.push(finalize(cur,isApolloStyle));
+      if(isApolloStyle){
+        cur={sku:m[1],ean:m[2],hsn:m[3],qty:m[4],mrp:m[5],cost:m[6],total:m[7],desc:[],eanSuffix:""};
+      } else {
+        cur={sku:m[1],ean:m[2],hsn:"",qty:m[4],mrp:m[5],cost:"",total:m[6],desc:[m[3]],eanSuffix:""};
+      }
+    } else if(cur){
+      // stop at table footers / totals
+      if(/^(Total|Tax|Location|user ID|Page|Purchase Order|Buyer|Vendor|Regd|Admin)/i.test(ln)){ continue; }
+      // description continuation; trailing number is EAN suffix (Apollo split-EAN case)
+      const parts=ln.split(" ");
+      const last=parts[parts.length-1];
+      if(isApolloStyle && /^\d{3,6}$/.test(last) && parts.length>1){
+        cur.eanSuffix+=last;
+        cur.desc.push(parts.slice(0,-1).join(" "));
+      } else if(isApolloStyle && /^\d{3,6}$/.test(ln)){
+        cur.eanSuffix+=ln;
+      } else {
+        cur.desc.push(ln);
+      }
+    }
+  }
+  if(cur) items.push(finalize(cur,isApolloStyle));
+  return items;
+}
+function finalize(c,apollo){
+  let ean=c.ean;
+  if(apollo && c.eanSuffix) ean=c.ean+c.eanSuffix;
+  return {
+    sku:c.sku,
+    ean:ean,
+    desc:c.desc.join(" ").replace(/\s+/g," ").trim(),
+    mrp:num(c.mrp), qty:num(c.qty), cost:num(c.cost), total:num(c.total)
+  };
+}
+const num=s=> s? parseFloat(String(s).replace(/,/g,"")) : "";
+
+/* ============================================================
+   MAP TO OUTPUT TEMPLATE
+   ============================================================ */
+function buildRecords(extract, fileName){
+  const {profile, header, items} = extract;
+  const zone = zoneFromText(header.stateText || header.location || "");
+  return items.map((it,idx)=>{
+    const rec={
+      "Site Code":"",
+      "Chain Name":profile.chainName,
+      "Location":header.location||"",
+      "PO No":header.poNo||"",
+      "PO Date":header.poDate||"",
+      "SAP Code":"",
+      "Zone":zone,
+      "Plant Code":profile.plantCode,
+      "Vendor No":header.vendorNo||"",
+      "PO Line No":String(idx+1).padStart(2,"0"),
+      "EAN Code":it.ean||"",
+      "Chain Article No":it.ean||"",
+      "Article Description":it.desc||"",
+      "MRP":it.mrp,
+      "Case Size":1,
+      "Case Quantity":1,
+      "PO Quantity":it.qty,
+      "PO Value":it.total,
+      __file:fileName
+    };
+    // validation: flag missing critical fields
+    const missing=[];
+    ["PO No","EAN Code","Article Description","PO Quantity","PO Value","MRP","Zone"].forEach(k=>{
+      if(rec[k]===""||rec[k]===undefined||rec[k]===null) missing.push(k);
+    });
+    rec.__missing=missing;
+    rec.__warn=missing.length>0;
+    return rec;
+  });
+}
+
+/* ============================================================
+   APP STATE + PROCESSING
+   ============================================================ */
+let RECORDS=[];           // all output rows
+let FILES_META=[];        // {name, status, profile, poNo}
+let SEEN_PO=new Set();    // duplicate PO detection
+let DUP_PO=new Set();
+let page=1, pageSize=12, sortCol=null, sortDir=1;
+
+const $=id=>document.getElementById(id);
+
+async function handleFiles(fileList){
+  const files=[...fileList].filter(f=>f.type==="application/pdf"||f.name.toLowerCase().endsWith(".pdf"));
+  if(!files.length) return;
+  $('prog').classList.add('show');
+  const forced=$('fmtSel').value;
+  let done=0;
+  for(const file of files){
+    setProgress(done/files.length*100, `Reading ${file.name}`);
+    const meta={name:file.name,status:"processing",size:fmtSize(file.size)};
+    FILES_META.push(meta); renderFileList();
+    try{
+      let parsed=await readPdfLines(file);
+      // OCR fallback when text layer is empty/sparse (scanned PDF)
+      if(parsed.charCount < 40){
+        setProgress(done/files.length*100, `OCR scanning ${file.name}`);
+        parsed=await ocrPdf(file,(p,n)=>setProgress(done/files.length*100, `OCR page ${p}/${n} · ${file.name}`));
+        meta.ocr=true;
+      }
+      const {key,profile}=detectProfile(parsed.text, forced);
+      const header=profile.header(parsed.text);
+      const items=parseItems(parsed.lines, profile);
+
+      // duplicate PO detection
+      const po=header.poNo||"(no-po)";
+      if(SEEN_PO.has(po)){ DUP_PO.add(po); meta.dup=true; }
+      SEEN_PO.add(po);
+
+      const recs=buildRecords({profile,header,items}, file.name);
+      RECORDS.push(...recs);
+
+      meta.status="done"; meta.profile=profile.label; meta.poNo=po; meta.lines=items.length;
+    }catch(err){
+      console.error(err);
+      meta.status="error"; meta.err=err.message;
+    }
+    done++; setProgress(done/files.length*100, `Processed ${done}/${files.length}`);
+    renderFileList();
+  }
+  // mark duplicate flags onto records
+  RECORDS.forEach(r=>{ r.__dup = DUP_PO.has(r["PO No"]); });
+  setProgress(100,"Complete");
+  setTimeout(()=>$('prog').classList.remove('show'),900);
+  page=1;
+  refreshAll();
+}
+
+function setProgress(pct,label){
+  $('progFill').style.width=pct+"%";
+  $('progPct').textContent=Math.round(pct)+"%";
+  $('progLabel').textContent=label;
+}
+function fmtSize(b){ return b>1e6? (b/1e6).toFixed(1)+" MB":(b/1e3).toFixed(0)+" KB"; }
+
+function renderFileList(){
+  $('flist').innerHTML=FILES_META.map(m=>{
+    let icon,cls;
+    if(m.status==="done"){icon="✓";cls="ok";}
+    else if(m.status==="error"){icon="✕";cls="er";}
+    else {icon="…";cls="";}
+    const meta = m.status==="done"
+      ? `${m.profile||""}${m.ocr?" · OCR":""}${m.dup?" · DUP":""} · ${m.lines||0} items`
+      : (m.status==="error"? "Failed":"Processing…");
+    return `<div class="fitem">
+      <div class="fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/></svg></div>
+      <div class="fn">${m.name}<div class="fs" style="font-weight:600;color:var(--muted)">${meta}</div></div>
+      <div class="fs ${cls}">${icon}</div>
+    </div>`;
+  }).join("");
+}
+
+/* ============================================================
+   RENDER TABLE (search / filter / sort / pagination)
+   ============================================================ */
+function getView(){
+  let rows=RECORDS.slice();
+  const q=$('searchIn').value.trim().toLowerCase();
+  if(q){ rows=rows.filter(r=>OUTPUT_COLUMNS.some(c=>String(r[c]).toLowerCase().includes(q))); }
+  const f=$('filterSel').value;
+  if(f==="warn") rows=rows.filter(r=>r.__warn);
+  if(f==="ok") rows=rows.filter(r=>!r.__warn);
+  if(sortCol){
+    rows.sort((a,b)=>{
+      let x=a[sortCol],y=b[sortCol];
+      const nx=parseFloat(String(x).replace(/,/g,"")),ny=parseFloat(String(y).replace(/,/g,""));
+      if(!isNaN(nx)&&!isNaN(ny)){x=nx;y=ny;}
+      else {x=String(x).toLowerCase();y=String(y).toLowerCase();}
+      return x<y?-sortDir:x>y?sortDir:0;
+    });
+  }
+  return rows;
+}
+
+function renderTable(){
+  const rows=getView();
+  $('empty').style.display = RECORDS.length? "none":"block";
+  $('pager').style.display = rows.length? "flex":"none";
+
+  // header
+  $('thead').innerHTML = RECORDS.length ? OUTPUT_COLUMNS.map(c=>{
+    const ar = sortCol===c ? (sortDir>0?" ▲":" ▼") : " ⇅";
+    return `<th data-col="${c}">${c}<span class="ar">${ar}</span></th>`;
+  }).join("") : "";
+
+  const totalPages=Math.max(1,Math.ceil(rows.length/pageSize));
+  if(page>totalPages) page=totalPages;
+  const start=(page-1)*pageSize;
+  const slice=rows.slice(start,start+pageSize);
+
+  $('tbody').innerHTML=slice.map(r=>{
+    const tds=OUTPUT_COLUMNS.map(c=>{
+      let v=r[c];
+      if(c==="Chain Name") return `<td><span class="tag">${v}</span></td>`;
+      if(c==="PO No"){ return `<td>${v||'<span class="miss">missing</span>'}${r.__dup?'<span class="dupflag">DUP</span>':''}</td>`; }
+      if((c==="PO Value"||c==="MRP") && v!=="") v="₹"+Number(v).toLocaleString('en-IN');
+      if(v===""||v===undefined||v===null){
+        const isMiss=r.__missing.includes(c);
+        return `<td>${isMiss?'<span class="miss">missing</span>':''}</td>`;
+      }
+      return `<td>${v}</td>`;
+    }).join("");
+    return `<tr class="${r.__warn?'warn':''}">${tds}</tr>`;
+  }).join("");
+
+  // pager
+  $('pageInfo').textContent=`Showing ${rows.length? start+1:0}–${Math.min(start+pageSize,rows.length)} of ${rows.length} records`;
+  let btns=`<button ${page===1?'disabled':''} data-p="prev">‹</button>`;
+  const win=[];
+  for(let p=1;p<=totalPages;p++){ if(p===1||p===totalPages||Math.abs(p-page)<=1) win.push(p); else if(win[win.length-1]!=="…") win.push("…"); }
+  win.forEach(p=>{ btns+= p==="…"?`<button disabled>…</button>`:`<button class="${p===page?'active':''}" data-p="${p}">${p}</button>`; });
+  btns+=`<button ${page===totalPages?'disabled':''} data-p="next">›</button>`;
+  $('pgbtns').innerHTML=btns;
+
+  // validation banner
+  const warnCount=RECORDS.filter(r=>r.__warn).length;
+  const vb=$('vbanner');
+  if(warnCount>0){ vb.classList.add('show'); $('vbannerTxt').textContent=`${warnCount} row(s) have missing or unvalidated values — highlighted in yellow. Review before export.`; }
+  else vb.classList.remove('show');
+}
+
+function renderSummary(){
+  const pos=new Set(RECORDS.map(r=>r["PO No"]).filter(Boolean));
+  const qty=RECORDS.reduce((s,r)=>s+(Number(r["PO Quantity"])||0),0);
+  const val=RECORDS.reduce((s,r)=>s+(Number(r["PO Value"])||0),0);
+  $('sPOs').textContent=pos.size;
+  $('sPOsub').textContent = DUP_PO.size? `${DUP_PO.size} duplicate PO(s) detected`:`${FILES_META.filter(f=>f.status==='done').length} file(s) processed`;
+  $('sLines').textContent=RECORDS.length;
+  $('sQty').textContent=qty.toLocaleString('en-IN');
+  $('sVal').textContent="₹"+val.toLocaleString('en-IN',{maximumFractionDigits:2});
+}
+
+function refreshAll(){
+  renderSummary(); renderTable();
+  const has=RECORDS.length>0;
+  $('btnXlsx').disabled=!has; $('btnCsv').disabled=!has; $('btnClear').disabled=!FILES_META.length;
+}
+
+/* ============================================================
+   EXPORT
+   ============================================================ */
+function exportRows(){ return RECORDS.map(r=>{ const o={}; OUTPUT_COLUMNS.forEach(c=>o[c]=r[c]); return o; }); }
+function downloadXlsx(){
+  const ws=XLSX.utils.json_to_sheet(exportRows(),{header:OUTPUT_COLUMNS});
+  ws['!cols']=OUTPUT_COLUMNS.map(c=>({wch:Math.max(c.length+2,14)}));
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,"PO Report");
+  XLSX.writeFile(wb,`PO_Report_${stamp()}.xlsx`);
+}
+function downloadCsv(){
+  const ws=XLSX.utils.json_to_sheet(exportRows(),{header:OUTPUT_COLUMNS});
+  const csv=XLSX.utils.sheet_to_csv(ws);
+  const blob=new Blob([csv],{type:"text/csv;charset=utf-8;"});
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=`PO_Report_${stamp()}.csv`; a.click();
+}
+function stamp(){ const d=new Date(); return d.toISOString().slice(0,10).replace(/-/g,""); }
+
+function clearAll(){
+  RECORDS=[]; FILES_META=[]; SEEN_PO=new Set(); DUP_PO=new Set(); page=1; sortCol=null;
+  $('flist').innerHTML=""; $('searchIn').value=""; $('filterSel').value="all";
+  refreshAll();
+}
+
+/* ============================================================
+   EVENTS
+   ============================================================ */
+const drop=$('drop'), fi=$('fileInput');
+drop.addEventListener('click',()=>fi.click());
+drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('drag');});
+drop.addEventListener('dragleave',()=>drop.classList.remove('drag'));
+drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('drag');handleFiles(e.dataTransfer.files);});
+fi.addEventListener('change',e=>handleFiles(e.target.files));
+
+$('searchIn').addEventListener('input',()=>{page=1;renderTable();});
+$('filterSel').addEventListener('change',()=>{page=1;renderTable();});
+$('thead').addEventListener('click',e=>{ const th=e.target.closest('th'); if(!th)return; const c=th.dataset.col; if(sortCol===c)sortDir*=-1; else{sortCol=c;sortDir=1;} renderTable(); });
+$('pgbtns').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b||!b.dataset.p)return; const v=b.dataset.p; const tp=Math.max(1,Math.ceil(getView().length/pageSize)); if(v==="prev")page=Math.max(1,page-1); else if(v==="next")page=Math.min(tp,page+1); else page=+v; renderTable(); });
+
+$('btnXlsx').addEventListener('click',downloadXlsx);
+$('btnCsv').addEventListener('click',downloadCsv);
+$('btnClear').addEventListener('click',clearAll);
+
+/* theme */
+$('themeBtn').addEventListener('click',()=>{
+  const html=document.documentElement;
+  const dark=html.getAttribute('data-theme')==='dark';
+  html.setAttribute('data-theme',dark?'light':'dark');
+  $('moon').innerHTML = dark
+    ? '<path d="M21 12.8A9 9 0 1111.2 3a7 7 0 109.8 9.8z"/>'
+    : '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>';
+});
+
+refreshAll();
+</script>
+</body>
+</html>
