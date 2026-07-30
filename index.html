@@ -276,7 +276,7 @@ const MAPPING_PROFILES = {
     plantCode:"1003",
     detect:(t)=> /APOLLO HEALTHCO/i.test(t),
     header:(t)=> apolloHeader(t),
-    rowAnchor:/^([A-Z]{2,}\d{3,}[A-Z0-9]*)\s+(\d{6,8})\s+(\d{5,8})\s+([\d,]+\.?\d*)\s+([\d,]+\.?\d*)\s+([\d,]+\.?\d*)\s+[\d.]+\s+[\d.]+\s+[\d.]+\s+[\d.]+\s+[\d.]+\s+([\d,]+\.?\d*)$/
+    rowAnchor:/^([A-Z]{2,}\d{3,}[A-Z0-9]*)\s+(\d{6,8})\s+(\d{5,8})\s+((?:[\d,]+\.?\d*\s+){4,})([\d,]+\.?\d*)$/
   },
   reliance: {
     label:"Reliance Retail",
@@ -459,7 +459,14 @@ function parseItems(lines, profile){
     if(m){
       if(cur) items.push(finalize(cur,isApolloStyle));
       if(isApolloStyle){
-        cur={sku:m[1],ean:m[2],hsn:m[3],qty:m[4],mrp:m[5],cost:m[6],total:m[7],desc:[],eanSuffix:""};
+        // group 4 = run of numbers before the final Total (group 5)
+        const runNums=m[4].trim().split(/\s+/);
+        const total=m[5];
+        // Layout after HSN: [Pack?] Qty MRP UnitCost Disc CGST SGST IGST Cess
+        // Without Pack the run has 8 numbers; with Pack it has 9 -> skip leading Pack.
+        const nums = runNums.length>=9 ? runNums.slice(1) : runNums;
+        const qty=nums[0], mrp=nums[1], cost=nums[2];
+        cur={sku:m[1],ean:m[2],hsn:m[3],qty,mrp,cost,total,desc:[],eanSuffix:""};
       } else {
         cur={sku:m[1],ean:m[2],hsn:"",qty:m[4],mrp:m[5],cost:"",total:m[6],desc:[m[3]],eanSuffix:""};
       }
